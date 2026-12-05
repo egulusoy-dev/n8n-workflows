@@ -1,0 +1,422 @@
+{
+  "name": "Event reminders - Sheets to WhatsApp Channel",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Manual preview",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "2",
+      "name": "Daily at 09 UTC",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        180
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "3",
+      "name": "Configuration",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        80
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{\n  spreadsheetId: 'PASTE_SPREADSHEET_ID',\n  companyName: 'YOUR COMPANY',\n  destination: 'PASTE_CHANNEL_OR_GROUP_ID',\n  timezone: 'UTC',\n  dryRun: true,\n  testDate: ''\n}}];"
+      }
+    },
+    {
+      "id": "4",
+      "name": "Read events",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        80
+      ],
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 30000
+        },
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent($('Configuration').first().json.spreadsheetId) + '/values/' + encodeURIComponent('Events!A:G') }}"
+      }
+    },
+    {
+      "id": "5",
+      "name": "Read send log",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        80
+      ],
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 30000
+        },
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent($('Configuration').first().json.spreadsheetId) + '/values/' + encodeURIComponent('SendLog!A:I') }}"
+      }
+    },
+    {
+      "id": "6",
+      "name": "Prepare reminders",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        80
+      ],
+      "parameters": {
+        "jsCode": "function prepare(config, eventValues, logValues, now = new Date()) {\n  const headers = ['event_id','event_name','event_date','event_time','location','booking_url','status'];\n  if (JSON.stringify(eventValues[0]) !== JSON.stringify(headers)) throw Error('Events headers must match the setup guide exactly.');\n  if ((logValues[0] || []).join(',') !== 'key,status,recorded_at,event_id,event_date,reminder,destination,message_id,message') throw Error('SendLog headers must match the setup guide exactly.');\n  if (typeof config.dryRun !== 'boolean') throw Error('dryRun must be true or false.');\n  if (!config.dryRun && config.testDate) throw Error('Clear testDate before live sending.');\n  if (!config.dryRun && (!/^\\d+(?:-\\d+)?@(newsletter|g\\.us)$/.test(config.destination) || !config.companyName || config.companyName === 'YOUR COMPANY')) throw Error('Set companyName and a real group or Channel destination.');\n  const parts = new Intl.DateTimeFormat('en-CA', {timeZone: config.timezone, year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);\n  const part = t => parts.find(p => p.type === t).value;\n  const today = config.testDate || `${part('year')}-${part('month')}-${part('day')}`;\n  const iso = d => d.toISOString().slice(0,10);\n  function date(s) {\n    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(s)) throw Error(`Invalid date ${s}; use YYYY-MM-DD text.`);\n    const d = new Date(s+'T00:00:00Z');\n    if (!Number.isFinite(+d) || iso(d) !== s) throw Error(`Invalid date ${s}`);\n    return d;\n  }\n  date(today);\n  const seen = new Set(logValues.slice(1).filter(r => r[1] !== 'released').map(r => r[0]));\n  const ids = new Set(); const result = [];\n  for (const row of eventValues.slice(1)) {\n    if (row.every(v => !String(v).trim())) continue;\n    const e = Object.fromEntries(headers.map((h,i) => [h, String(row[i] || '').trim()]));\n    if (!e.event_id || ids.has(e.event_id)) throw Error('Missing or duplicate event_id: '+e.event_id);\n    ids.add(e.event_id);\n    if (!['active','cancelled','draft'].includes(e.status.toLowerCase())) throw Error('Invalid status for '+e.event_id);\n    if (e.status.toLowerCase() !== 'active') continue;\n    const d = date(e.event_date);\n    if (!e.event_name || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(e.event_time)) throw Error('Missing name or invalid HH:mm time for '+e.event_id);\n    if (e.booking_url && !/^https:\\/\\/\\S+$/.test(e.booking_url)) throw Error('Booking URL must start with https:// for '+e.event_id);\n    if (e.event_date <= today) continue;\n    const previous = new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()-1,1));\n    const lastDay = new Date(Date.UTC(previous.getUTCFullYear(),previous.getUTCMonth()+1,0)).getUTCDate();\n    previous.setUTCDate(Math.min(d.getUTCDate(),lastDay));\n    const stages = [['1month',iso(previous),'one month'],['15days',iso(new Date(+d-15*86400000)),'15 days'],['5days',iso(new Date(+d-5*86400000)),'5 days']];\n    for (const [reminder,due,label] of stages) {\n      const key = JSON.stringify([e.event_id,e.event_date,e.event_time,reminder,config.destination]);\n      if (due !== today || seen.has(key)) continue;\n      const body = [`📅 ${config.companyName}: ${e.event_name} is coming up in ${label}!`, `🗓️ ${e.event_date} at ${e.event_time} (${config.timezone})`,e.location ? `📍 ${e.location}` : '',e.booking_url ? `Details and registration: ${e.booking_url}` : ''].filter(Boolean).join('\\n');\n      if (body.length > 3500) throw Error('Message too long for '+e.event_id);\n      result.push({key,event_id:e.event_id,event_date:e.event_date,reminder,destination:config.destination,body,dryRun:config.dryRun});\n      seen.add(key);\n    }\n  }\n  return result;\n}\nreturn prepare($('Configuration').first().json, $('Read events').first().json.values || [], $input.first().json.values || []).map(json => ({json}));"
+      }
+    },
+    {
+      "id": "7",
+      "name": "Preview mode",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "dry",
+              "leftValue": "={{ $json.dryRun }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "8",
+      "name": "Preview messages - no sending",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        -100
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "9",
+      "name": "One reminder at a time",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1440,
+        220
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "10",
+      "name": "Reserve reminder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        320
+      ],
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 30000
+        },
+        "method": "POST",
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent($('Configuration').first().json.spreadsheetId) + '/values/' + encodeURIComponent('SendLog!A:I') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {values:[[$('One reminder at a time').item.json.key,'pending',$now.toISO(),$('One reminder at a time').item.json.event_id,$('One reminder at a time').item.json.event_date,$('One reminder at a time').item.json.reminder,$('One reminder at a time').item.json.destination,'',$('One reminder at a time').item.json.body]]} }}"
+      }
+    },
+    {
+      "id": "11",
+      "name": "Post to WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1920,
+        320
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://gate.whapi.cloud/messages/text",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {to:$('One reminder at a time').item.json.destination,body:$('One reminder at a time').item.json.body} }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "retryOnFail": false
+    },
+    {
+      "id": "12",
+      "name": "Verify API acceptance",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        320
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const r = $json; if (!r.sent_message?.id) throw new Error('No message ID in response. Check WhatsApp and pending log before retrying.'); return {json:r};"
+      }
+    },
+    {
+      "id": "13",
+      "name": "Record accepted message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2400,
+        320
+      ],
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 30000
+        },
+        "method": "POST",
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent($('Configuration').first().json.spreadsheetId) + '/values/' + encodeURIComponent('SendLog!A:I') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {values:[[$('One reminder at a time').item.json.key,'accepted',$now.toISO(),$('One reminder at a time').item.json.event_id,$('One reminder at a time').item.json.event_date,$('One reminder at a time').item.json.reminder,$('One reminder at a time').item.json.destination,$json.sent_message.id,$('One reminder at a time').item.json.body]]} }}"
+      }
+    },
+    {
+      "id": "14",
+      "name": "Finished",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1680,
+        120
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "15",
+      "name": "Read me first",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        400,
+        -340
+      ],
+      "parameters": {
+        "content": "## Event reminders — setup required\n1. Follow SETUP.md to create Events and SendLog tabs.\n2. Edit Configuration and select Google Sheets credentials in all 4 Google HTTP nodes.\n3. Preview with dryRun: true.\n4. Add Whapi Header Auth credential to Post to WhatsApp.\n5. Test a controlled destination before publishing.\n\nNever run overlapping live executions. Pending entries require manual review after errors. Schedule defaults to 09:00 UTC; confirm before enabling.",
+        "height": 340,
+        "width": 530
+      }
+    }
+  ],
+  "connections": {
+    "Manual preview": {
+      "main": [
+        [
+          {
+            "node": "Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily at 09 UTC": {
+      "main": [
+        [
+          {
+            "node": "Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuration": {
+      "main": [
+        [
+          {
+            "node": "Read events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read events": {
+      "main": [
+        [
+          {
+            "node": "Read send log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read send log": {
+      "main": [
+        [
+          {
+            "node": "Prepare reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare reminders": {
+      "main": [
+        [
+          {
+            "node": "Preview mode",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preview mode": {
+      "main": [
+        [
+          {
+            "node": "Preview messages - no sending",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "One reminder at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One reminder at a time": {
+      "main": [
+        [
+          {
+            "node": "Finished",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reserve reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reserve reminder": {
+      "main": [
+        [
+          {
+            "node": "Post to WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post to WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Verify API acceptance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify API acceptance": {
+      "main": [
+        [
+          {
+            "node": "Record accepted message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record accepted message": {
+      "main": [
+        [
+          {
+            "node": "One reminder at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC",
+    "executionTimeout": 300,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  },
+  "pinData": {},
+  "tags": []
+}

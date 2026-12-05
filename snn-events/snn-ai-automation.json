@@ -1,0 +1,985 @@
+{
+  "name": "SNN AI Automation",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "ff3c1639-7567-48b4-88d3-466c75fbb768",
+      "name": "When clicking ‘Execute workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -352,
+        -32
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "REDACTED_ID",
+          "mode": "list",
+          "cachedResultName": "calendar-ai_automation",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/REDACTED_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "calendar",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/REDACTED_ID/edit#gid=0"
+        },
+        "options": {}
+      },
+      "id": "cee609a7-7e01-457b-ab76-802e86a40244",
+      "name": "Get row(s) in sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -96,
+        -192
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cTQEwYjW1giLUHP1",
+          "name": "Google Sheets account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "pending",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "eca375fb-19cc-4bb4-9261-f1607a1898e3",
+      "name": "Keep pending only",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        144,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "maxItems": 3
+      },
+      "id": "894e9b37-b2e0-4e99-9524-e2d64990f1de",
+      "name": "Limit",
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        288,
+        -224
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  contents: [{\n    parts: [{\n      text: `You create short-form video briefs for Speed NetworkNow, a B2B speed-networking events company. Content pillar: ${$json.pillar}. Topic: ${$json.topic}. Return ONLY valid JSON, no markdown formatting, no backticks, matching this exact structure: { \"hook_main\": \"the primary hook line, punchy, under 15 words\", \"hook_alt1\": \"an alternate hook line, different angle\", \"hook_alt2\": \"a second alternate hook line\", \"problem_beat\": \"1-2 sentences setting up the problem, plus a visual direction in brackets\", \"body_beat_1\": \"a script line plus a visual direction in brackets\", \"body_beat_2\": \"a script line plus a visual direction in brackets\", \"cta_line\": \"a soft call to action mentioning the next Speed NetworkNow event, plus a visual direction in brackets\", \"caption_tiktok\": \"a short TikTok caption with 3-5 relevant hashtags\", \"caption_instagram\": \"a short Instagram caption with 3-5 relevant hashtags\", \"caption_youtube\": \"a short YouTube Shorts title, under 100 characters, include #Shorts\" }`\n    }]\n  }],\n  generationConfig: { responseMimeType: \"application/json\" }\n}) }}",
+        "options": {}
+      },
+      "id": "58833937-1dfa-420c-a79d-f5e412e6ae7a",
+      "name": "HTTP Request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        768,
+        -16
+      ],
+      "retryOnFail": true,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "XRljgxtRmleQlJMa",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.item.json.candidates[0].content.parts[0].text;\nconst brief = JSON.parse(raw);\n\nreturn {\n  json: {\n    ...brief,\n    pillar: $('Get row(s) in sheet').item.json.pillar,\n    topic: $('Get row(s) in sheet').item.json.topic,\n    row_number: $('Get row(s) in sheet').item.json.row_number\n  }\n};"
+      },
+      "id": "30666eec-8836-468f-8d08-ab21e6b7af4f",
+      "name": "Code in JavaScript",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "copy",
+        "fileId": {
+          "__rl": true,
+          "value": "REDACTED_ID",
+          "mode": "list",
+          "cachedResultName": "Video Brief Template",
+          "cachedResultUrl": "https://docs.google.com/document/d/REDACTED_ID/edit?usp=drivesdk"
+        },
+        "name": "={{ $json.pillar }} - {{ $json.topic }}",
+        "sameFolder": false,
+        "driveId": {
+          "__rl": true,
+          "value": "My Drive",
+          "mode": "list",
+          "cachedResultName": "My Drive",
+          "cachedResultUrl": "https://drive.google.com/drive/my-drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "REDACTED_ID",
+          "mode": "list",
+          "cachedResultName": "Video Briefs",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/REDACTED_ID"
+        },
+        "options": {}
+      },
+      "id": "ac7eb9c8-9551-483f-afcd-df7b1764deb9",
+      "name": "Copy file",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1408,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "BF6tU3J67qxRzp7Y",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentURL": "={{ $json.id }}",
+        "actionsUi": {
+          "actionFields": [
+            {
+              "action": "replaceAll",
+              "text": "{{pillar}}",
+              "replaceText": "={{ $('Code in JavaScript').item.json.pillar }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{topic}}",
+              "replaceText": "={{ $('Code in JavaScript').item.json.topic }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{hook_main}}",
+              "replaceText": "={{ $('Code in JavaScript').item.json.hook_main }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{hook_alt1}}",
+              "replaceText": "=\t{{ $('Code in JavaScript').item.json.hook_alt1 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{hook_alt2}}",
+              "replaceText": "={{ $('Code in JavaScript').item.json.hook_alt2 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{problem_beat}}",
+              "replaceText": "={{ $('Code in JavaScript').item.json.problem_beat }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{body_beat_1}}",
+              "replaceText": "={{ $('Code in JavaScript').item.json.body_beat_1 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{body_beat_2}}",
+              "replaceText": "={{ $('Code in JavaScript').item.json.body_beat_2 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{cta_line}}",
+              "replaceText": "={{ $('Code in JavaScript').item.json.cta_line }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{caption_tiktok}}",
+              "replaceText": "={{ $('Code in JavaScript').item.json.caption_tiktok }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{caption_instagram}}",
+              "replaceText": "={{ $('Code in JavaScript').item.json.caption_instagram }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{caption_youtube}}",
+              "replaceText": "={{ $('Code in JavaScript').item.json.caption_youtube }}"
+            }
+          ]
+        }
+      },
+      "id": "e73b7daf-8d10-4267-9264-33490b2eddd7",
+      "name": "Update a document",
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        1584,
+        0
+      ],
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "jwLlziAlOXcKgKH1",
+          "name": "Google Docs account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "you@example.com",
+        "subject": "=New brief ready to film: {{ $('Code in JavaScript').item.json.pillar }}",
+        "message": "=<div style=\"font-family: -apple-system, Helvetica, Arial, sans-serif; max-width: 560px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;\">\n  <div style=\"background-color: #1a2b4c; padding: 24px 32px;\">\n    <span style=\"color: #ffffff; font-size: 20px; font-weight: 600; letter-spacing: 0.5px;\">SPEED NETWORKNOW</span>\n    <div style=\"color: #a8b4c8; font-size: 12px; margin-top: 4px;\">Content Pipeline</div>\n  </div>\n  <div style=\"padding: 32px; color: #1a1a1a; font-size: 15px; line-height: 1.6;\">\n    <h2 style=\"color: #1a2b4c; font-size: 18px; margin: 0 0 16px 0;\">New Brief Ready to Film</h2>\n    <p style=\"margin: 0 0 6px 0;\"><strong>Pillar:</strong> {{ $('Code in JavaScript').item.json.pillar }}</p>\n    <p style=\"margin: 0 0 20px 0;\"><strong>Topic:</strong> {{ $('Code in JavaScript').item.json.topic }}</p>\n    <p style=\"margin: 0 0 24px 0; color: #444;\">Hook options, a shot-by-shot script, and captions for all 3 platforms are ready below.</p>\n    <a href=\"https://docs.google.com/document/d/{{ $('Copy file').item.json.id }}/edit\" style=\"display: inline-block; background-color: #1a2b4c; color: #ffffff; text-decoration: none; padding: 12px 28px; border-radius: 6px; font-size: 14px; font-weight: 600;\">View Brief &rarr;</a>\n    <p style=\"margin: 28px 0 0 0; color: #666; font-size: 13px;\">Once filmed, drop the raw footage in the shared \"Raw Footage\" folder.</p>\n  </div>\n  <div style=\"padding: 16px 32px; border-top: 1px solid #eee; color: #999; font-size: 11px;\">Speed NetworkNow Content Ops</div>\n</div>",
+        "options": {}
+      },
+      "id": "c9b1a9f0-c5a0-4a36-8c78-76decad9b4c6",
+      "name": "Send a message",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1792,
+        -112
+      ],
+      "webhookId": "6b910be9-706e-4c30-9513-547ef14e1669",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "9FDU6QOAaQRnCvVU",
+          "name": "Send email"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "REDACTED_ID",
+          "mode": "list",
+          "cachedResultName": "calendar-ai_automation",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/REDACTED_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "calendar",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/REDACTED_ID/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{ $('Get row(s) in sheet').item.json.row_number }}",
+            "status": "in_production",
+            "brief_link": "=https://docs.google.com/document/d/{{ $('Copy file').item.json.id }}/edit",
+            "pillar": "={{ $('Get row(s) in sheet').item.json.pillar }}",
+            "topic": "={{ $('Get row(s) in sheet').item.json.topic }}"
+          },
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "pillar",
+              "displayName": "pillar",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "topic",
+              "displayName": "topic",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "brief_link",
+              "displayName": "brief_link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "a5c61b7d-290f-4336-b0fa-027b418c613d",
+      "name": "Append or update row in sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1984,
+        -416
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cTQEwYjW1giLUHP1",
+          "name": "Google Sheets account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "reset": false
+        }
+      },
+      "id": "3f94644a-16e2-4373-8562-04c0031981d6",
+      "name": "Loop Over Items",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        496,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cj = $('Code in JavaScript').item.json;\nconst docId = $('Copy file').item.json.id;\n\nconst editors = [\n  { editor_email: 'you@example.com', part_label: 'Hooks', color: 'yellow', texts: [cj.hook_main, cj.hook_alt1, cj.hook_alt2] },\n  { editor_email: 'you@example.com', part_label: 'Problem beat', color: 'light blue', texts: [cj.problem_beat] },\n  { editor_email: 'you@example.com', part_label: 'Body', color: 'light green', texts: [cj.body_beat_1, cj.body_beat_2] },\n  { editor_email: 'you@example.com', part_label: 'CTA & captions', color: 'light pink', texts: [cj.cta_line, cj.caption_tiktok, cj.caption_instagram, cj.caption_youtube] }\n];\n\nreturn editors.map(function (ed) {\n  return {\n    json: {\n      editor_email: ed.editor_email,\n      part_label: ed.part_label,\n      doc_id: docId,\n      color: ed.color,\n      texts: ed.texts.filter(function (t) { return t != null && String(t).length > 0; }),\n      pillar: cj.pillar,\n      topic: cj.topic\n    }\n  };\n});"
+      },
+      "id": "e11d63e2-45af-422c-9c55-320f0869f417",
+      "name": "Split script for editors",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1632,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://docs.googleapis.com/v1/documents/{{ $json.doc_id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDocsOAuth2Api",
+        "options": {}
+      },
+      "id": "b235e4ab-7982-41cf-8e4a-2e510db10b40",
+      "name": "Get doc content",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2000,
+        0
+      ],
+      "executeOnce": true,
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "jwLlziAlOXcKgKH1",
+          "name": "Google Docs account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const docs = $input.all();\nconst doc = docs.length ? docs[0].json : {};\nconst editors = $('Split script for editors').all().map(function (i) { return i.json; });\n\nconst content = (doc.body && doc.body.content) ? doc.body.content : [];\nlet fullText = '';\nconst idxMap = [];\nfor (let e = 0; e < content.length; e++) {\n  const el = content[e];\n  if (el.paragraph && el.paragraph.elements) {\n    const els = el.paragraph.elements;\n    for (let j = 0; j < els.length; j++) {\n      const pe = els[j];\n      if (pe.textRun && typeof pe.textRun.content === 'string' && typeof pe.startIndex === 'number') {\n        const c = pe.textRun.content;\n        for (let k = 0; k < c.length; k++) {\n          fullText += c[k];\n          idxMap.push(pe.startIndex + k);\n        }\n      }\n    }\n  }\n}\n\nconst colorMap = {\n  'yellow': { red: 1, green: 1, blue: 0 },\n  'light blue': { red: 0.68, green: 0.85, blue: 0.9 },\n  'light green': { red: 0.56, green: 0.93, blue: 0.56 },\n  'light pink': { red: 1, green: 0.71, blue: 0.76 }\n};\n\nconst spans = [];\nfor (let ei = 0; ei < editors.length; ei++) {\n  const ed = editors[ei];\n  const texts = Array.isArray(ed.texts) ? ed.texts : [];\n  const rgb = colorMap[ed.color] || { red: 1, green: 1, blue: 0 };\n  for (let ti = 0; ti < texts.length; ti++) {\n    const needle = (texts[ti] == null ? '' : String(texts[ti])).trim();\n    if (!needle) continue;\n    let from = 0;\n    while (true) {\n      const pos = fullText.indexOf(needle, from);\n      if (pos === -1) break;\n      const startIndex = idxMap[pos];\n      const endIndex = idxMap[pos + needle.length - 1] + 1;\n      if (typeof startIndex === 'number' && typeof endIndex === 'number') {\n        spans.push({ json: { doc_id: ed.doc_id, startIndex: startIndex, endIndex: endIndex, color: ed.color, rgb: rgb } });\n      }\n      from = pos + needle.length;\n    }\n  }\n}\n\nreturn spans;"
+      },
+      "id": "b404998e-3938-4937-a003-df2f9c582e98",
+      "name": "Find section ranges",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2304,
+        -176
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://docs.googleapis.com/v1/documents/{{ $('Find section ranges').first().json.doc_id }}:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDocsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ requests: $('Find section ranges').all().map(i => ({ updateTextStyle: { range: { startIndex: i.json.startIndex, endIndex: i.json.endIndex }, textStyle: { backgroundColor: { color: { rgbColor: i.json.rgb } } }, fields: \"backgroundColor\" } })) }) }}",
+        "options": {}
+      },
+      "id": "d50566e1-d955-4c1f-976a-36f331f6c257",
+      "name": "Highlight sections in doc",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2528,
+        -144
+      ],
+      "executeOnce": true,
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "jwLlziAlOXcKgKH1",
+          "name": "Google Docs account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "share",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.doc_id }}"
+        },
+        "permissionsUi": {
+          "permissionsValues": {
+            "role": "writer",
+            "type": "user",
+            "emailAddress": "={{ $json.editor_email }}"
+          }
+        },
+        "options": {
+          "sendNotificationEmail": false
+        }
+      },
+      "id": "3f3b5326-540c-4fc5-96fa-d527cf1429ca",
+      "name": "Share doc with editors",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1984,
+        240
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "BF6tU3J67qxRzp7Y",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Split script for editors').item.json.editor_email }}",
+        "subject": "=Your part ({{ $('Split script for editors').item.json.part_label }}) — {{ $('Split script for editors').item.json.pillar }} - {{ $('Split script for editors').item.json.topic }}",
+        "message": "=Your part ({{ $('Split script for editors').item.json.part_label }}) is highlighted in {{ $('Split script for editors').item.json.color }} in the script doc. Open it here: https://docs.google.com/document/d/{{ $('Split script for editors').item.json.doc_id }}/edit and start editing your section directly in the doc.",
+        "options": {}
+      },
+      "id": "0bfcce13-2aaf-42d4-bba4-4feb5bfbf70a",
+      "name": "Send editor email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2304,
+        224
+      ],
+      "webhookId": "3935aef0-16e2-48f3-b350-5bbd2f3e5103",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "9FDU6QOAaQRnCvVU",
+          "name": "Send email"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "value": "REDACTED_ID",
+          "mode": "list",
+          "cachedResultName": "Ready to Post",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/REDACTED_ID"
+        },
+        "event": "fileCreated",
+        "options": {}
+      },
+      "id": "e4e33a12-75a2-4ca3-b381-840155783503",
+      "name": "Google Drive Trigger",
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        512,
+        416
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "BF6tU3J67qxRzp7Y",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "you@example.com",
+        "subject": "=Video ready for review: {{ $json.name }}",
+        "message": "=<div style=\"font-family: -apple-system, Helvetica, Arial, sans-serif; max-width: 560px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;\">\n  <div style=\"background-color: #1a2b4c; padding: 24px 32px;\">\n    <span style=\"color: #ffffff; font-size: 20px; font-weight: 600; letter-spacing: 0.5px;\">SPEED NETWORKNOW</span>\n    <div style=\"color: #a8b4c8; font-size: 12px; margin-top: 4px;\">Content Pipeline</div>\n  </div>\n  <div style=\"padding: 32px; color: #1a1a1a; font-size: 15px; line-height: 1.6;\">\n    <h2 style=\"color: #1a2b4c; font-size: 18px; margin: 0 0 16px 0;\">Video Ready for Review</h2>\n    <p style=\"margin: 0 0 20px 0; color: #444;\">A finished video landed in \"Ready to Post\": <strong>{{ $json.name }}</strong></p>\n    <a href=\"{{ $json.webViewLink }}\" style=\"display: inline-block; background-color: #1a2b4c; color: #ffffff; text-decoration: none; padding: 12px 28px; border-radius: 6px; font-size: 14px; font-weight: 600;\">Watch &amp; Review &rarr;</a>\n    <p style=\"margin: 28px 0 0 0; color: #666; font-size: 13px;\">Post to TikTok, Instagram, and YouTube Shorts once approved.</p>\n  </div>\n  <div style=\"padding: 16px 32px; border-top: 1px solid #eee; color: #999; font-size: 11px;\">Speed NetworkNow Content Ops</div>\n</div>",
+        "options": {}
+      },
+      "id": "8d15df5e-d67c-4a0c-b12a-64b78dec0b1b",
+      "name": "Send a message1",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        768,
+        416
+      ],
+      "webhookId": "aaa46a24-a45b-460f-bec7-3ef69b051c9d",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "9FDU6QOAaQRnCvVU",
+          "name": "Send email"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "271a60b2-c293-482a-b69c-0e8fe597cfa8",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -304,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "value": "REDACTED_ID",
+          "mode": "list",
+          "cachedResultName": "Raw Footage",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/REDACTED_ID"
+        },
+        "event": "fileCreated",
+        "options": {}
+      },
+      "id": "cc08a4f9-cb8d-4032-a4b1-04e166f1b545",
+      "name": "Google Drive Trigger1",
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        1184,
+        448
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "BF6tU3J67qxRzp7Y",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "REDACTED_ID",
+          "mode": "list",
+          "cachedResultName": "calendar-ai_automation",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/REDACTED_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "calendar",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/REDACTED_ID/edit#gid=0"
+        },
+        "options": {}
+      },
+      "id": "01c22203-cb4f-4095-b6de-be670ff2b47f",
+      "name": "Get row(s) in sheet1",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1408,
+        464
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cTQEwYjW1giLUHP1",
+          "name": "Google Sheets account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Google Drive Trigger1').item.json.name }}",
+              "rightValue": "={{ $json.pillar }} - {{ $json.topic }}",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ea9537fc-e8ae-4890-9ac5-d09ff394f3bd",
+      "name": "Match dropped file",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        1648,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "you@example.com",
+        "subject": "=Raw footage ready to edit: {{ $('Google Drive Trigger1').item.json.name }}",
+        "message": "=<div style=\"font-family: -apple-system, Helvetica, Arial, sans-serif; max-width: 560px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;\">\n  <div style=\"background-color: #1a2b4c; padding: 24px 32px;\">\n    <span style=\"color: #ffffff; font-size: 20px; font-weight: 600; letter-spacing: 0.5px;\">SPEED NETWORKNOW</span>\n    <div style=\"color: #a8b4c8; font-size: 12px; margin-top: 4px;\">Content Pipeline</div>\n  </div>\n  <div style=\"padding: 32px; color: #1a1a1a; font-size: 15px; line-height: 1.6;\">\n    <h2 style=\"color: #1a2b4c; font-size: 18px; margin: 0 0 16px 0;\">Raw Footage Ready to Edit</h2>\n    <p style=\"margin: 0 0 6px 0;\"><strong>Pillar:</strong> {{ $json.pillar }}</p>\n    <p style=\"margin: 0 0 24px 0;\"><strong>Topic:</strong> {{ $json.topic }}</p>\n    <table style=\"width: 100%;\"><tr>\n      <td style=\"padding-right: 12px;\"><a href=\"{{ $('Google Drive Trigger1').item.json.webViewLink }}\" style=\"display: inline-block; background-color: #1a2b4c; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-size: 14px; font-weight: 600;\">View Footage &rarr;</a></td>\n      <td><a href=\"{{ $json.brief_link }}\" style=\"display: inline-block; background-color: #ffffff; color: #1a2b4c; text-decoration: none; padding: 11px 24px; border-radius: 6px; font-size: 14px; font-weight: 600; border: 1.5px solid #1a2b4c;\">View Brief &rarr;</a></td>\n    </tr></table>\n    <p style=\"margin: 28px 0 0 0; color: #666; font-size: 13px;\">Once edited, drop the final cut in the \"Ready to Post\" folder.</p>\n  </div>\n  <div style=\"padding: 16px 32px; border-top: 1px solid #eee; color: #999; font-size: 11px;\">Speed NetworkNow Content Ops</div>\n</div>",
+        "options": {}
+      },
+      "id": "de65f7f4-ba44-4dde-82f0-8cf82c2edd73",
+      "name": "Send a message2",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1872,
+        464
+      ],
+      "webhookId": "fb52c701-dd9e-4ce9-8c2e-f3eb5a7d2e9b",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "9FDU6QOAaQRnCvVU",
+          "name": "Send email"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Keep pending only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep pending only": {
+      "main": [
+        [
+          {
+            "node": "Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Copy file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copy file": {
+      "main": [
+        [
+          {
+            "node": "Update a document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update a document": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Split script for editors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append or update row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split script for editors": {
+      "main": [
+        [
+          {
+            "node": "Get doc content",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Share doc with editors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get doc content": {
+      "main": [
+        [
+          {
+            "node": "Find section ranges",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find section ranges": {
+      "main": [
+        [
+          {
+            "node": "Highlight sections in doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Share doc with editors": {
+      "main": [
+        [
+          {
+            "node": "Send editor email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Drive Trigger": {
+      "main": [
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Drive Trigger1": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Match dropped file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match dropped file": {
+      "main": [
+        [
+          {
+            "node": "Send a message2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "VgyYRfl3VsOqhQI5",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "c9f23344-80fa-448b-b78c-6ba80d0a73c5",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "7473c9867317d171c0da99da5c43a59ebf5ea76230158dREDACTED_NUMBERa4fb05"
+  },
+  "nodeGroups": [],
+  "id": "avAWi0y4FYo3OIOD",
+  "tags": []
+}

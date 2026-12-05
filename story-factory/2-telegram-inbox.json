@@ -1,0 +1,83 @@
+{
+  "name": "Story Factory - Telegram Inbox",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "c84a6715-deb8-44d6-a1d3-97fb4f6dc4d6",
+      "name": "Every minute",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "command": "export PATH=\"/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$HOME/.npm-global/bin:$PATH\"; cd \"__FACTORY_DIR__\" && ./venv/bin/python factory.py poll"
+      },
+      "id": "66a71f31-c284-4b86-a683-5aa8b6f5d334",
+      "name": "Check Telegram + render",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const out = $json.stdout || '';\nconst line = out.trim().split('\\n').pop() || '{}';\nlet data = {};\ntry { data = JSON.parse(line); } catch (e) { data = { raw: out }; }\nreturn [{ json: { ...data, stderr_tail: ($json.stderr || '').slice(-1500) } }];"
+      },
+      "id": "2d02f68d-c213-478e-a433-fad83e690eff",
+      "name": "Parse result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Every minute": {
+      "main": [
+        [
+          {
+            "node": "Check Telegram + render",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Telegram + render": {
+      "main": [
+        [
+          {
+            "node": "Parse result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Baku",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": true
+  },
+  "active": false,
+  "pinData": {}
+}

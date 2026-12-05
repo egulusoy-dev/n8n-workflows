@@ -1,0 +1,83 @@
+{
+  "name": "Story Factory - Daily Scripts",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 10,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "4ed6a488-44e9-4334-92b0-9fd3ac3d3f78",
+      "name": "Every day 10:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "command": "export PATH=\"/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$HOME/.npm-global/bin:$PATH\"; cd \"__FACTORY_DIR__\" && ./venv/bin/python factory.py scripts"
+      },
+      "id": "94f726f4-d67f-414c-8dbf-2bdedcdefb6e",
+      "name": "Write stories + images",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const out = $json.stdout || '';\nconst line = out.trim().split('\\n').pop() || '{}';\nlet data = {};\ntry { data = JSON.parse(line); } catch (e) { data = { raw: out }; }\nreturn [{ json: { ...data, stderr_tail: ($json.stderr || '').slice(-1500) } }];"
+      },
+      "id": "7f8f3ed7-a33e-4756-a77d-085fa866406f",
+      "name": "Parse result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Every day 10:00": {
+      "main": [
+        [
+          {
+            "node": "Write stories + images",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write stories + images": {
+      "main": [
+        [
+          {
+            "node": "Parse result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Baku"
+  },
+  "active": false,
+  "pinData": {}
+}
